@@ -16,12 +16,12 @@ builder.Services.AddHangfire(config => config
     .UseLiteDbStorage("hangfire.db")); 
 
 // Add the processing server as IHostedService
-builder.Services.AddHangfireServer(serverOptions =>
-{
-    serverOptions.ServerName = "Hangfire.MinimalAPI.MainServer";
-});
+//builder.Services.AddHangfireServer(serverOptions =>
+//{
+//    serverOptions.ServerName = "Hangfire.MinimalAPI.MainServer";
+//});
 
-builder.Services.AddSingleton<IJobService, JobService>();
+builder.Services.AddTransient<IJobService, JobService>();
 builder.Services.AddSingleton<HangfireManager>();
 
 
@@ -70,12 +70,16 @@ app.MapPost("/jobs/stop-all", (HangfireManager hangfireManager) =>
 {
     hangfireManager.StopServer();
     return Results.Ok("All Hangfire services stopped.");
+    //JobControl.IsEnabled = false;
+    //return Results.Ok("Jobs paused");
 });
 
 app.MapPost("/jobs/restart-all", (HangfireManager hangfireManager) =>
 {
     hangfireManager.StartServer();
     return Results.Ok("All Hangfire services restarted.");
+    //JobControl.IsEnabled = true;
+    //return Results.Ok("Jobs resumed");
 });
 
 app.MapGet("/jobs/test-cron", (string cronExpression) =>
@@ -111,40 +115,63 @@ public class JobService : IJobService
 {
     public void ExecuteJob(string message)
     {
-
+        //if (!JobControl.IsEnabled) return;
         Console.WriteLine($"Executing job: {message} at {DateTime.Now}");
     }
 }
+//public static class JobControl
+//{
+//    public static bool IsEnabled = true;
+//}
+
 
 // Hangfire Server Manager
 public class HangfireManager : IDisposable
 {
-    private IServiceProvider _serviceProvider;
-    private IHostedService _hangfireServer;
-    private bool _isServerRunning = false;
+    //private IServiceProvider _serviceProvider;
+    //private IHostedService _hangfireServer;
+    //private bool _isServerRunning = false;
 
-    public HangfireManager(IServiceProvider serviceProvider)
-    {
-        _serviceProvider = serviceProvider;
-        _hangfireServer = _serviceProvider.GetRequiredService<IHostedService>();
-    }
+    private BackgroundJobServer _server;
+
+    //public HangfireManager(IServiceProvider serviceProvider)
+    //{
+    //    _serviceProvider = serviceProvider;
+    //    _hangfireServer = _serviceProvider.GetRequiredService<IHostedService>();
+    //}
 
     public void StartServer()
     {
-        if (!_isServerRunning)
+        //if (!_isServerRunning)
+        //{
+        //    _hangfireServer = _serviceProvider.GetRequiredService<IHostedService>();
+        //    _hangfireServer.StartAsync(CancellationToken.None);
+        //    _isServerRunning = true;
+        //}
+        if (_server == null)
         {
-            _hangfireServer = _serviceProvider.GetRequiredService<IHostedService>();
-            _hangfireServer.StartAsync(CancellationToken.None);
-            _isServerRunning = true;
+            _server = new BackgroundJobServer(new BackgroundJobServerOptions
+            {
+                ServerName = "ManualServer"
+            });
+
+            Console.WriteLine("Hangfire Server STARTED");
         }
     }
 
-    public void StopServer()
+    public async Task StopServer()
     {
-        if (_isServerRunning && _hangfireServer != null)
+        //if (_isServerRunning && _hangfireServer != null)
+        //{
+        //    _hangfireServer.StopAsync(CancellationToken.None);
+        //    _isServerRunning = false;
+        //}
+        if (_server != null)
         {
-            _hangfireServer.StopAsync(CancellationToken.None);
-            _isServerRunning = false;
+            _server.Dispose(); //  THIS ACTUALLY STOPS IT
+            _server = null;
+
+            Console.WriteLine("Hangfire Server STOPPED");
         }
     }
 
